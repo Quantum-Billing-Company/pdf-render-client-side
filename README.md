@@ -20,8 +20,8 @@ Turn any part of a web page into a **paginated PDF** (or page **images**) right 
 ## Contents
 
 - [Install](#install)
-- [Quick start: plain HTML](#quick-start--plain-html)
-- [Quick start: ES modules](#quick-start--es-modules)
+- [Quick start: plain HTML](#quick-start-plain-html)
+- [Quick start: ES modules](#quick-start-es-modules)
 - [React](#react)
 - [Options and defaults](#options-and-defaults)
 - [Results](#results)
@@ -34,6 +34,7 @@ Turn any part of a web page into a **paginated PDF** (or page **images**) right 
 - [Limitations](#limitations)
 - [Browser support](#browser-support)
 - [Publishing the docs (GitHub Pages)](#publishing-the-docs-github-pages)
+- [Publishing to npm](#publishing-to-npm)
 - [Development](#development)
 - [License](#license)
 
@@ -316,6 +317,35 @@ The `docs/` folder is a complete static site with the live demo, documentation a
 3. The site appears at `https://<user>.github.io/<repo>/`.
 
 `npm run build` refreshes `docs/assets/pdf-render-client-side.js` and `docs/examples/` from the sources.
+
+## Publishing to npm
+
+Releases are published by GitHub Actions (`.github/workflows/publish.yml`) when a GitHub **release** is published. Authorization uses npm **trusted publishing**, so no npm token is stored in GitHub.
+
+**One-time setup:**
+
+1. **First publish** (the package must exist on npm before trusted publishing can be configured). Pick one:
+   - From your computer: `npm login`, then `npm publish --access public` in this folder.
+   - Or from GitHub: create a short-lived granular access token on npmjs.com (**Access Tokens → Generate New Token → Granular**, *Read and write* for all packages, short expiry). Add it to the GitHub repository as the secret **`NPM_TOKEN`** (**Settings → Secrets and variables → Actions**), then publish a release as described below.
+2. **Trust this repository** on npmjs.com: open the package, then **Settings → Trusted publishing → GitHub Actions**, and fill in:
+   - Organization or user: your GitHub account or organization
+   - Repository: this repository's name
+   - Workflow filename: `publish.yml`
+   - Environment: leave empty
+3. **Lock it down** (recommended): in the same settings, set **Publishing access** to *Require two-factor authentication and disallow tokens*. Then delete the `NPM_TOKEN` secret and the npm token, if you created them.
+
+**Each release:**
+
+```bash
+npm version patch        # or minor / major: updates package.json and creates the tag
+npm run build            # refresh dist/ and docs/ (the version is in the build header)
+git commit -am "Build v$(node -p "require('./package.json').version")"
+git push --follow-tags
+```
+
+Then on GitHub, go to **Releases → Draft a new release**, choose the new tag (e.g. `v1.0.1`) and click **Publish release**. The workflow checks that the tag matches `package.json` and that the committed build is up to date, then publishes with a [provenance](https://docs.npmjs.com/generating-provenance-statements) badge.
+
+To test without publishing, go to **Actions → Publish to npm → Run workflow**, keeping *Dry run* ticked.
 
 ## Development
 
