@@ -63,13 +63,18 @@ jobs:
           node --check src/core.js
           node -e "require('./dist/pdf-render-client-side.js')"
 
-      # npm provenance requires package.json "repository" to match this GitHub repository
-      - name: Set repository links from this GitHub repository
+      # npm provenance requires package.json "repository" to match this GitHub repository.
+      # homepage (GitHub Pages) and bugs are kept as written in package.json.
+      - name: Check repository link matches this GitHub repository
         run: |
-          npm pkg set repository.type=git
-          npm pkg set repository.url="git+https://github.com/${GITHUB_REPOSITORY}.git"
-          npm pkg set homepage="https://github.com/${GITHUB_REPOSITORY}#readme"
-          npm pkg set bugs.url="https://github.com/${GITHUB_REPOSITORY}/issues"
+          URL="$(node -p "(require('./package.json').repository || {}).url || ''")"
+          case "$URL" in
+            *"github.com/${GITHUB_REPOSITORY}.git"|*"github.com/${GITHUB_REPOSITORY}")
+              echo "repository: $URL" ;;
+            *)
+              echo "::error::package.json repository.url ($URL) must point to github.com/${GITHUB_REPOSITORY}"
+              exit 1 ;;
+          esac
 
       - name: Package contents
         run: npm pack --dry-run

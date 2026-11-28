@@ -1,5 +1,12 @@
 # pdf-render-client-side
 
+[![npm](https://img.shields.io/npm/v/pdf-render-client-side)](https://www.npmjs.com/package/pdf-render-client-side)
+[![CI](https://github.com/Quantum-Billing-Company/pdf-render-client-side/actions/workflows/ci.yml/badge.svg)](https://github.com/Quantum-Billing-Company/pdf-render-client-side/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/pdf-render-client-side)](LICENSE)
+[![bundle size](https://img.shields.io/badge/size-~29%20KB-1f4e5f)](https://www.npmjs.com/package/pdf-render-client-side)
+
+**[Live demo and documentation](https://quantum-billing-company.github.io/pdf-render-client-side/)** · [npm](https://www.npmjs.com/package/pdf-render-client-side) · [GitHub](https://github.com/Quantum-Billing-Company/pdf-render-client-side) · [Report an issue](https://github.com/Quantum-Billing-Company/pdf-render-client-side/issues)
+
 Turn any part of a web page into a **paginated PDF** (or page **images**) right in the browser.
 
 - **Header and footer on every page.** A table's `THEAD` / `TFOOT` are used automatically, or point to any element.
@@ -13,7 +20,7 @@ Turn any part of a web page into a **paginated PDF** (or page **images**) right 
 
 > يدعم اللغة العربية بالكامل: الحروف متصلة، والاتجاه من اليمين إلى اليسار، وأرقام الصفحات بالعربية، والترويسة والتذييل في كل صفحة. مناسب للفواتير والعقود والسندات والتقارير.
 
-**Live demo and documentation:** open `docs/index.html`, or the project's GitHub Pages site (see [Publishing the docs](#publishing-the-docs-github-pages)).
+**Try it:** the [live demo](https://quantum-billing-company.github.io/pdf-render-client-side/#demo) exports an Arabic invoice to PDF and images in your browser. You can also try the [Arabic invoice example](https://quantum-billing-company.github.io/pdf-render-client-side/examples/arabic-invoice.html) and the [options playground](https://quantum-billing-company.github.io/pdf-render-client-side/examples/options-playground.html).
 
 ---
 
@@ -53,7 +60,7 @@ Without a bundler, add three script tags:
 ```html
 <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js"></script>
-<script src="dist/pdf-render-client-side.js"></script>   <!-- adds window.PdfRender -->
+<script src="https://unpkg.com/pdf-render-client-side@1.0.0/dist/pdf-render-client-side.js"></script>   <!-- adds window.PdfRender -->
 ```
 
 The script order does not matter, because the libraries are looked up when you call the function.
@@ -286,7 +293,7 @@ A page ends at the last allowed break point that fits. These are the bottoms of 
 | [`examples/html/options-playground.html`](examples/html/options-playground.html) | An English report with a separate header and footer, cards that never split, and live controls for format, orientation, margin, page numbers, header and footer repetition, and image type. |
 | [`examples/react`](examples/react) | A Vite and React app using the hook, the ready-made button and the share action. Run `npm install && npm run dev` inside it. |
 
-The HTML examples open straight from the file system. Online copies are in `docs/examples/`.
+The HTML examples open straight from the file system. They also run online: [Arabic invoice](https://quantum-billing-company.github.io/pdf-render-client-side/examples/arabic-invoice.html) and [options playground](https://quantum-billing-company.github.io/pdf-render-client-side/examples/options-playground.html).
 
 ## How it works
 
@@ -314,7 +321,7 @@ The `docs/` folder is a complete static site with the live demo, documentation a
 
 1. Push the repository to GitHub.
 2. Go to **Settings → Pages**, choose **Deploy from a branch**, select your branch, then the **`/docs`** folder, and save.
-3. The site appears at `https://<user>.github.io/<repo>/`.
+3. The site appears at `https://<user>.github.io/<repo>/`. This project's site is https://quantum-billing-company.github.io/pdf-render-client-side/.
 
 `npm run build` refreshes `docs/assets/pdf-render-client-side.js` and `docs/examples/` from the sources.
 

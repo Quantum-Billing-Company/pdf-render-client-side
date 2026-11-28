@@ -4,6 +4,14 @@
   "description": "Turn any part of a web page into a paginated PDF or page images in the browser - repeated header/footer, page numbers, no cut rows, full Arabic/RTL support. Plain HTML and React.",
   "license": "MIT",
   "author": "Quantum Billing LLC",
+  "homepage": "https://quantum-billing-company.github.io/pdf-render-client-side/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Quantum-Billing-Company/pdf-render-client-side.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Quantum-Billing-Company/pdf-render-client-side/issues"
+  },
   "type": "module",
   "main": "./src/index.js",
   "module": "./src/index.js",
