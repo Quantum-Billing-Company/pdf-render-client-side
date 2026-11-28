@@ -1,6 +1,6 @@
 {
   "name": "pdf-render-client-side",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn any part of a web page into a paginated PDF or page images in the browser - repeated header/footer, page numbers, no cut rows, full Arabic/RTL support. Plain HTML and React.",
   "license": "MIT",
   "author": "Quantum Billing LLC",

@@ -60,7 +60,7 @@ Without a bundler, add three script tags:
 ```html
 <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js"></script>
-<script src="https://unpkg.com/pdf-render-client-side@1.0.0/dist/pdf-render-client-side.js"></script>   <!-- adds window.PdfRender -->
+<script src="https://unpkg.com/pdf-render-client-side@1.0.1/dist/pdf-render-client-side.js"></script>   <!-- adds window.PdfRender -->
 ```
 
 The script order does not matter, because the libraries are looked up when you call the function.

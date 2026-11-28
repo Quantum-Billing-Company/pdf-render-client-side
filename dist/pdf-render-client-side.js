@@ -1,4 +1,4 @@
-/*! pdf-render-client-side v1.0.0 | MIT License */
+/*! pdf-render-client-side v1.0.1 | MIT License */
 (function (root, factory) {
     if (typeof define === 'function' && define.amd) define([], factory);
     else if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -534,7 +534,7 @@
     });
 
     return {
-        version: '1.0.0',
+        version: '1.0.1',
         DEFAULTS: DEFAULTS,
         toPdf: renderer.toPdf,
         toImages: renderer.toImages,
