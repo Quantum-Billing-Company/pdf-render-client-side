@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pdf-render-client-side — HTML to PDF in the browser, with Arabic support</title>
+  <meta name="description" content="Turn any part of a web page into a paginated PDF or page images in the browser: repeated header and footer, page numbers, no cut table rows, full Arabic and RTL support. Plain HTML and React. MIT.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" crossorigin="anonymous">
+  <style>
+    :root {
+      --brand: #1f4e5f; --brand-2: #2d6f86; --ink: #1b2733; --muted: #5b6875; --line: #e2e7ec;
+      --bg: #f6f8fa; --card: #ffffff; --code-bg: #0f1b24; --code-ink: #dce6ee; --accent: #e8f1f4;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
+    a { color: var(--brand-2); }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+    header.top { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+    header.top .wrap { display: flex; align-items: center; gap: 18px; height: 58px; }
+    .brand { font-weight: 800; color: var(--brand); text-decoration: none; font-size: 17px; }
+    nav { display: flex; gap: 16px; margin-inline-start: auto; flex-wrap: wrap; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14px; }
+    nav a:hover { color: var(--brand); }
+
+    .hero { padding: 64px 0 40px; text-align: center; }
+    .hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.02em; }
+    .hero h1 span { color: var(--brand-2); }
+    .hero p.lead { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0 auto 26px; }
+    .hero .ar { font-family: Cairo, Tahoma, sans-serif; direction: rtl; color: var(--brand); font-size: 17px; margin: -10px 0 24px; }
+    .cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid var(--brand); background: var(--brand); color: #fff; cursor: pointer; font: inherit; font-weight: 600; }
+    .btn.alt { background: #fff; color: var(--brand); }
+    .btn:disabled { opacity: .6; cursor: progress; }
+    .badges { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .badge { font-size: 12px; background: var(--accent); color: var(--brand); padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+
+    section { padding: 44px 0; }
+    section h2 { font-size: 28px; margin: 0 0 6px; letter-spacing: -.01em; }
+    section p.sub { color: var(--muted); margin: 0 0 22px; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .feature { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+    .feature h3 { margin: 0 0 6px; font-size: 16px; }
+    .feature p { margin: 0; color: var(--muted); font-size: 14px; }
+    .feature .ic { font-size: 22px; margin-bottom: 6px; }
+
+    .demo { display: grid; grid-template-columns: 1fr 300px; gap: 18px; align-items: start; }
+    @media (max-width: 860px) { .demo { grid-template-columns: 1fr; } }
+    .demo-doc { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: 560px; direction: rtl; }
+    .demo-side { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; position: sticky; top: 74px; }
+    .demo-side label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--muted); gap: 4px; margin-bottom: 10px; }
+    .demo-side input, .demo-side select { font: inherit; font-weight: 400; color: var(--ink); padding: 7px 9px; border: 1px solid #c9d1d9; border-radius: 6px; }
+    .demo-side .row { display: flex; gap: 8px; }
+    .demo-side .row > * { flex: 1; }
+    .demo-side .check { flex-direction: row; align-items: center; gap: 6px; }
+    .demo-side .btns { display: grid; gap: 8px; margin-top: 6px; }
+    #demoStatus { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 1.2em; }
+    .thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .thumbs img { width: 60px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+
+    /* demo document (Arabic invoice) */
+    #demoInvoice { width: 760px; background: #fff; border-collapse: collapse; font-family: Cairo, Tahoma, sans-serif; direction: rtl; color: #1f2d3a; }
+    #demoInvoice > thead td, #demoInvoice > tfoot td { padding: 16px 26px; }
+    #demoInvoice > tbody > tr > td { padding: 4px 26px 14px; }
+    .lh { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--brand); padding-bottom: 8px; }
+    .lh h4 { margin: 0; font-size: 20px; color: var(--brand); }
+    .lh small { color: #5f6b77; }
+    .lh .logo { width: 54px; height: 54px; border-radius: 12px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px; }
+    .inv-items { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .inv-items th { background: #f4f6f8; text-align: right; padding: 7px; }
+    .inv-items td { padding: 6px 7px; border-bottom: 1px solid #edf0f2; }
+    .inv-items .num { text-align: left; direction: ltr; }
+    .inv-items .sum td { font-weight: 700; background: #f4f6f8; }
+    .ft { border-top: 2px solid var(--brand); padding-top: 6px; text-align: center; font-size: 12px; color: #5f6b77; }
+
+    pre { background: var(--code-bg); color: var(--code-ink); padding: 16px 18px; border-radius: 10px; overflow: auto; font-size: 13.5px; line-height: 1.55; margin: 0 0 16px; }
+    pre .c { color: #7f95a6; } pre .s { color: #a5d6a7; } pre .k { color: #90caf9; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tab { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit; font-size: 14px; }
+    .tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .panel { display: none; }
+    .panel.on { display: block; }
+
+    table.opts { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+    table.opts th { text-align: left; background: #f1f4f7; padding: 9px 12px; font-size: 13px; }
+    table.opts td { padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+    table.opts td:first-child { font-family: ui-monospace, Consolas, monospace; font-weight: 600; white-space: nowrap; color: var(--brand); }
+    table.opts td:nth-child(2) code { background: var(--accent); padding: 1px 6px; border-radius: 4px; font-size: 12.5px; word-break: break-word; }
+    .table-scroll { overflow-x: auto; }
+
+    .rtl-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 760px) { .rtl-box { grid-template-columns: 1fr; } }
+    .rtl-box .ar { font-family: Cairo, Tahoma, sans-serif; direction: rtl; text-align: right; }
+    .rtl-box h3 { margin-top: 0; }
+    ul.clean { padding-inline-start: 18px; margin: 0; }
+    ul.clean li { margin-bottom: 6px; }
+
+    .note { background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: 12px 16px; font-size: 14px; }
+    footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 14px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#">pdf-render-client-side</a>
+      <nav>
+        <a href="#demo">Live demo</a>
+        <a href="#install">Install</a>
+        <a href="#usage">Usage</a>
+        <a href="#options">Options</a>
+        <a href="#arabic">Arabic &amp; RTL</a>
+        <a href="#examples">Examples</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="hero">
+      <h1>Any web page to a <span>paginated PDF</span>,<br>right in the browser</h1>
+      <p class="lead">Header and footer on every page, page numbers, no table row or card cut in half — and Arabic / RTL text exactly as the browser shows it. For plain HTML and React. No server.</p>
+      <p class="ar">يدعم اللغة العربية بالكامل: الحروف متصلة والاتجاه من اليمين إلى اليسار كما تظهر في المتصفح</p>
+      <div class="cta">
+        <a class="btn" href="#demo">Try it now</a>
+        <a class="btn alt" href="#install">Get started</a>
+        <a class="btn alt" href="examples/options-playground.html">Options playground</a>
+      </div>
+      <div class="badges">
+        <span class="badge">MIT</span><span class="badge">~29 KB</span><span class="badge">Plain HTML</span>
+        <span class="badge">React hook + button</span><span class="badge">Arabic / RTL</span><span class="badge">PDF + PNG</span>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Why this library</h2>
+      <p class="sub">Most browser "HTML to PDF" tools take one screenshot and slice it. That cuts rows in half and drops your letterhead after page one.</p>
+      <div class="features">
+        <div class="feature"><div class="ic">📄</div><h3>Real pages</h3><p>A4, A3, A5, Letter, Legal or custom size, portrait or landscape, with margins you choose.</p></div>
+        <div class="feature"><div class="ic">🔁</div><h3>Header &amp; footer on every page</h3><p>Uses a table's THEAD / TFOOT automatically, or any element you point to. First-page-only and last-page-only too.</p></div>
+        <div class="feature"><div class="ic">✂️</div><h3>Clean page breaks</h3><p>Pages end between table rows, paragraphs or list items — never inside a card. Headings stay with what follows.</p></div>
+        <div class="feature"><div class="ic">🔢</div><h3>Page numbers</h3><p>Any text and language: "Page 2 of 9" or "صفحة 2 من 9", aligned left, centre or right.</p></div>
+        <div class="feature"><div class="ic">🌍</div><h3>Arabic &amp; RTL</h3><p>The browser draws the text, so letters join correctly and right-to-left layout is exact. Web fonts are embedded.</p></div>
+        <div class="feature"><div class="ic">🖼️</div><h3>PDF or images</h3><p>Same pages as PNG images — handy for WhatsApp and chat apps. Share sheet support on phones.</p></div>
+        <div class="feature"><div class="ic">📏</div><h3>Very long documents</h3><p>Draws in strips, so hundreds of rows stay sharp (browsers cap a single canvas at 16,384 px).</p></div>
+        <div class="feature"><div class="ic">✅</div><h3>Keeps going on errors</h3><p>A missing logo or broken image does not stop the file: it becomes blank space and is reported in <code>issues</code>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo">
+    <div class="wrap">
+      <h2>Live demo</h2>
+      <p class="sub">An Arabic invoice with 50 lines. The letterhead (THEAD) and footer (TFOOT) repeat on every page. Change the options and export.</p>
+      <div class="demo">
+        <div class="demo-doc">
+          <table id="demoInvoice">
+            <thead><tr><td>
+              <div class="lh"><div><h4>شركة المثال للتجارة</h4><small>سجل تجاري 1010101010 — الرقم الضريبي 300000000000003</small></div><div class="logo">م</div></div>
+            </td></tr></thead>
+            <tbody><tr><td>
+              <p><b>فاتورة ضريبية رقم:</b> 2026-0457 — <b>العميل:</b> مؤسسة النخيل للمقاولات — <b>التاريخ:</b> 28/11/2026</p>
+              <table class="inv-items"><thead><tr><th>#</th><th>الوصف</th><th>الكمية</th><th>السعر</th><th>الإجمالي (ر.س)</th></tr></thead><tbody id="demoRows"></tbody></table>
+              <p>شروط الدفع: تحويل بنكي خلال ٣٠ يوماً من تاريخ الفاتورة. شكراً لتعاملكم معنا.</p>
+            </td></tr></tbody>
+            <tfoot><tr><td><div class="ft">الرياض — طريق الملك فهد — هاتف 0110000000 — info@example.com</div></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="demo-side">
+          <div class="row">
+            <label>Format<select id="dFormat"><option>a4</option><option>a5</option><option>letter</option></select></label>
+            <label>Orientation<select id="dOrient"><option>portrait</option><option>landscape</option></select></label>
+          </div>
+          <label>Margin (mm)<input id="dMargin" type="number" min="0" max="40" value="10"></label>
+          <label>Page number text<input id="dTemplate" value="صفحة {page} من {pages}"></label>
+          <label class="check"><input id="dRepeat" type="checkbox" checked> Header &amp; footer on every page</label>
+          <div class="btns">
+            <button class="btn" id="dPdf">Download PDF</button>
+            <button class="btn alt" id="dOpen">Open PDF in a new tab</button>
+            <button class="btn alt" id="dImages">Preview page images</button>
+          </div>
+          <div id="demoStatus"></div>
+          <div class="thumbs" id="demoThumbs"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="sub">Two small peer libraries do the heavy lifting: <a href="https://github.com/parallax/jsPDF">jsPDF</a> (MIT) and <a href="https://github.com/bubkoo/html-to-image">html-to-image</a> (MIT).</p>
+      <div class="tabs" data-group="inst">
+        <button class="tab on" data-panel="inst-npm">npm</button>
+        <button class="tab" data-panel="inst-cdn">Script tags</button>
+      </div>
+      <div class="panel on" id="inst-npm"><pre>npm install pdf-render-client-side jspdf html-to-image</pre></div>
+      <div class="panel" id="inst-cdn"><pre><span class="c">&lt;!-- 1. the two libraries --&gt;</span>
+&lt;script src=<span class="s">"https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"</span>&gt;&lt;/script&gt;
+&lt;script src=<span class="s">"https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js"</span>&gt;&lt;/script&gt;
+<span class="c">&lt;!-- 2. this library (adds window.PdfRender) --&gt;</span>
+&lt;script src=<span class="s">"dist/pdf-render-client-side.js"</span>&gt;&lt;/script&gt;</pre></div>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <h2>Usage</h2>
+      <p class="sub">Point it at an element (or a CSS selector). Everything else has sensible defaults.</p>
+      <div class="tabs" data-group="use">
+        <button class="tab on" data-panel="use-html">Plain HTML</button>
+        <button class="tab" data-panel="use-esm">ES modules</button>
+        <button class="tab" data-panel="use-react">React</button>
+      </div>
+      <div class="panel on" id="use-html"><pre><span class="c">// a &lt;table&gt; with THEAD (letterhead) and TFOOT (footer) - repeated on every page</span>
+PdfRender.downloadPdf(<span class="s">'#invoice'</span>, {
+  filename: <span class="s">'invoice-2026-0457'</span>,
+  margin: 10,                                         <span class="c">// mm</span>
+  pageNumbers: { template: <span class="s">'صفحة {page} من {pages}'</span> }
+}).then(<span class="k">function</span> (result) {
+  console.log(result.pages, <span class="s">'pages'</span>, result.issues);
+});
+
+<span class="c">// same pages as PNG images</span>
+PdfRender.downloadImages(<span class="s">'#invoice'</span>, { filename: <span class="s">'invoice'</span> });
+
+<span class="c">// render first, then decide: download, share sheet, upload...</span>
+PdfRender.toPdf(<span class="s">'#invoice'</span>).then(<span class="k">function</span> (r) {
+  <span class="k">return</span> PdfRender.share(r).then(<span class="k">function</span> (shared) { <span class="k">if</span> (!shared) PdfRender.download(r); });
+});</pre></div>
+      <div class="panel" id="use-esm"><pre><span class="k">import</span> { toPdf, toImages, downloadPdf, download, share } <span class="k">from</span> <span class="s">'pdf-render-client-side'</span>;
+
+<span class="c">// any element: a separate header and footer are drawn on every page</span>
+<span class="k">const</span> result = <span class="k">await</span> toPdf(document.querySelector(<span class="s">'#report'</span>), {
+  header: <span class="s">'#report-header'</span>,
+  footer: <span class="s">'#report-footer'</span>,
+  format: <span class="s">'a4'</span>,
+  orientation: <span class="s">'landscape'</span>,
+  margin: { top: 12, right: 10, bottom: 12, left: 10 },
+});
+<span class="c">// result.blob (Blob), result.pdf (jsPDF instance), result.pages, result.issues</span>
+<span class="k">const</span> form = <span class="k">new</span> FormData();
+form.append(<span class="s">'file'</span>, result.blob, result.filename);   <span class="c">// e.g. upload it</span></pre></div>
+      <div class="panel" id="use-react"><pre><span class="k">import</span> { useRef } <span class="k">from</span> <span class="s">'react'</span>;
+<span class="k">import</span> { usePdfRender, PdfExportButton } <span class="k">from</span> <span class="s">'pdf-render-client-side/react'</span>;
+
+<span class="k">export default function</span> Invoice() {
+  <span class="k">const</span> ref = useRef(<span class="k">null</span>);
+  <span class="k">const</span> { exportPdf, exportImages, busy, issues } = usePdfRender(ref, {
+    filename: <span class="s">'invoice'</span>,
+    pageNumbers: { template: <span class="s">'صفحة {page} من {pages}'</span> },
+  });
+
+  <span class="k">return</span> (
+    &lt;&gt;
+      &lt;button onClick={() =&gt; exportPdf()} disabled={busy}&gt;Download PDF&lt;/button&gt;
+      &lt;button onClick={() =&gt; exportPdf({ action: <span class="s">'share'</span> })}&gt;Share&lt;/button&gt;
+      &lt;button onClick={() =&gt; exportImages()}&gt;Images&lt;/button&gt;
+      &lt;PdfExportButton targetRef={ref} options={{ format: <span class="s">'a5'</span> }}&gt;A5 PDF&lt;/PdfExportButton&gt;
+
+      &lt;table ref={ref}&gt;
+        &lt;thead&gt;…letterhead…&lt;/thead&gt;
+        &lt;tbody&gt;…content…&lt;/tbody&gt;
+        &lt;tfoot&gt;…footer…&lt;/tfoot&gt;
+      &lt;/table&gt;
+    &lt;/&gt;
+  );
+}</pre></div>
+    </div>
+  </section>
+
+  <section id="options">
+    <div class="wrap">
+      <h2>Options &amp; defaults</h2>
+      <p class="sub">Every option is optional. Lengths are in millimetres. The defaults are also available as <code>PdfRender.DEFAULTS</code>.</p>
+      <div class="table-scroll">
+        <table class="opts">
+          <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+          <tbody id="optRows"></tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin-top:16px">CSS classes you can use in your page: <code>.no-pdf</code> (hidden in the output), <code>.pdf-avoid-break</code> (never split across pages), <code>.pdf-break-point</code> (a page may end after this element).</p>
+    </div>
+  </section>
+
+  <section id="arabic">
+    <div class="wrap">
+      <h2>Arabic &amp; RTL support</h2>
+      <p class="sub">Built for Arabic invoices, contracts and reports from day one.</p>
+      <div class="rtl-box">
+        <div>
+          <h3>How it works</h3>
+          <ul class="clean">
+            <li>The <b>browser</b> lays out and draws the text, so Arabic letters join correctly, diacritics and ligatures are kept, and mixed Arabic / English / numbers keep their order.</li>
+            <li>Page numbers are drawn by the browser too (not by a PDF font), so <code>'صفحة {page} من {pages}'</code> works. Direction comes from the element's CSS <code>direction</code>.</li>
+            <li>Web fonts (e.g. Cairo, Tajawal, Noto Naskh Arabic) are embedded. Add <code>crossorigin="anonymous"</code> to Google Fonts links so they can be read.</li>
+          </ul>
+        </div>
+        <div class="ar">
+          <h3>الدعم الكامل للعربية</h3>
+          <ul class="clean">
+            <li>المتصفح هو من يرسم النص، لذلك تظهر الحروف العربية متصلة بشكل صحيح ويُحفظ الاتجاه من اليمين إلى اليسار.</li>
+            <li>أرقام الصفحات بأي صيغة عربية مثل: صفحة ٢ من ٩.</li>
+            <li>الترويسة والتذييل يتكرران في كل صفحة، ولا يُقطع أي سطر من الجدول بين صفحتين.</li>
+            <li>مناسب للفواتير والعقود والسندات والتقارير.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="examples">
+    <div class="wrap">
+      <h2>Examples</h2>
+      <p class="sub">Open them, then view the source — each is a single HTML file.</p>
+      <div class="features">
+        <a class="feature" href="examples/arabic-invoice.html" style="text-decoration:none;color:inherit"><div class="ic">🧾</div><h3>Arabic invoice</h3><p>RTL table with letterhead and footer on every page, Cairo web font, Arabic page numbers, PDF / images / share.</p></a>
+        <a class="feature" href="examples/options-playground.html" style="text-decoration:none;color:inherit"><div class="ic">🎛️</div><h3>Options playground</h3><p>English report with a separate header/footer, cards that never split, and live controls for every main option.</p></a>
+        <div class="feature"><div class="ic">⚛️</div><h3>React (Vite)</h3><p><code>examples/react</code> in the repository: the hook, the ready-made button and the share action.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Good to know</h2>
+      <div class="note">
+        <ul class="clean">
+          <li><b>Pages are pictures.</b> The PDF contains images of your page, so text is not selectable or searchable (some viewers run OCR on their own). For text PDFs use a server-side tool.</li>
+          <li><b>Images from other sites</b> need CORS headers (or a same-origin copy), like any canvas drawing. Images that cannot be loaded are drawn blank and listed in <code>issues</code>.</li>
+          <li><b>Sharing files</b> (<code>share()</code>) needs HTTPS and a browser that supports file sharing (most phones). On plain http browsers may warn about downloads; opening the PDF in a new tab avoids it.</li>
+          <li><b>Speed:</b> a few seconds for long documents (e.g. ~4 s for 250 table rows on a desktop). Use <code>onProgress</code> for a progress indicator.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      pdf-render-client-side · MIT License · © 2026 Quantum Billing LLC · built on <a href="https://github.com/parallax/jsPDF">jsPDF</a> and <a href="https://github.com/bubkoo/html-to-image">html-to-image</a>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js"></script>
+  <script src="assets/pdf-render-client-side.js"></script>
+  <script>
+    // Tabs
+    document.querySelectorAll('.tabs').forEach(function (tabs) {
+      tabs.addEventListener('click', function (e) {
+        var t = e.target.closest('.tab'); if (!t) return;
+        tabs.querySelectorAll('.tab').forEach(function (b) {
+          b.classList.toggle('on', b === t);
+          document.getElementById(b.dataset.panel).classList.toggle('on', b === t);
+        });
+      });
+    });
+
+    // Options table (defaults read from the library itself)
+    var docs = [
+      ['filename', 'File name without extension.'],
+      ['title', 'PDF metadata title. Empty = file name.'],
+      ['format', "Page size: 'a3', 'a4', 'a5', 'letter', 'legal' or [widthMm, heightMm]."],
+      ['orientation', "'portrait' or 'landscape'."],
+      ['margin', 'White margin around each page (mm). A number or {top, right, bottom, left}.'],
+      ['gap', 'Space between header, content and footer (mm).'],
+      ['header', "'auto' = the THEAD of a root <table>. Or an element / CSS selector (inside or outside the exported element), or null."],
+      ['footer', "'auto' = the TFOOT of a root <table>. Or an element / CSS selector, or null."],
+      ['repeatHeader', 'Header on every page. false = first page only.'],
+      ['repeatFooter', 'Footer on every page. false = last page only.'],
+      ['pageNumbers.enabled', 'Show page numbers (or pass pageNumbers: false).'],
+      ['pageNumbers.template', "Text with {page} and {pages}, any language: 'صفحة {page} من {pages}'."],
+      ['pageNumbers.height', 'Height of the page-number band (mm).'],
+      ['pageNumbers.fontFamily', 'Font of the page numbers.'],
+      ['pageNumbers.fontSize', 'Font size as a fraction of the band height.'],
+      ['pageNumbers.color', 'Text colour.'],
+      ['pageNumbers.align', "'left', 'center' or 'right'."],
+      ['pageNumbers.direction', "'auto' (from the element's CSS direction), 'rtl' or 'ltr'."],
+      ['pixelRatio', "Sharpness. 'auto' = targetWidth / element width, between 1 and maxPixelRatio."],
+      ['targetWidth', 'Pixel width aimed at when pixelRatio is auto.'],
+      ['maxPixelRatio', 'Upper limit for the automatic pixel ratio.'],
+      ['imageType', "How pages are stored in the PDF: 'jpeg' (small files) or 'png' (lossless)."],
+      ['imageQuality', 'JPEG quality, 0 to 1.'],
+      ['background', 'Page background colour.'],
+      ['breakAt', 'CSS selector: elements whose bottom edge may end a page. Headings are not included, so they stay with what follows.'],
+      ['avoidBreakInside', 'CSS selector: never cut inside these.'],
+      ['minPageFill', 'A page is filled at least this much (0-1) before cutting at a break point.'],
+      ['hide', 'CSS selector: hidden while drawing (buttons, notes…).'],
+      ['brokenImages', "'blank' = draw broken/empty images as blank space and list them in issues. 'error' = fail."],
+      ['imageTimeout', 'Milliseconds to wait for images that are still loading.'],
+      ['onProgress', "Callback ({stage, current, total}); stages 'prepare', 'draw', 'page', 'done'."]
+    ];
+    function defaultOf(key) {
+      var v = PdfRender.DEFAULTS;
+      key.split('.').forEach(function (k) { v = v == null ? v : v[k]; });
+      return v === null ? 'null' : typeof v === 'string' ? "'" + v + "'" : JSON.stringify(v);
+    }
+    document.getElementById('optRows').innerHTML = docs.map(function (d) {
+      var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+      return '<tr><td>' + d[0] + '</td><td><code>' + esc(defaultOf(d[0])) + '</code></td><td>' + esc(d[1]) + '</td></tr>';
+    }).join('');
+
+    // Demo invoice rows
+    var rows = '', sum = 0, names = ['خدمة صيانة دورية', 'توريد مواد كهربائية', 'أعمال سباكة', 'تركيب وحدة تكييف', 'دهانات داخلية'];
+    for (var i = 1; i <= 50; i++) {
+      var q = (i % 5) + 1, p = 150 + (i * 37) % 900; sum += q * p;
+      rows += '<tr><td>' + i + '</td><td>' + names[i % names.length] + ' — بند ' + i + '</td><td class="num">' + q +
+        '</td><td class="num">' + p.toFixed(2) + '</td><td class="num">' + (q * p).toFixed(2) + '</td></tr>';
+    }
+    rows += '<tr class="sum"><td colspan="4">الإجمالي شامل الضريبة</td><td class="num">' + (sum * 1.15).toFixed(2) + '</td></tr>';
+    document.getElementById('demoRows').innerHTML = rows;
+
+    // Demo actions
+    var $ = function (id) { return document.getElementById(id); };
+    function opts() {
+      var repeat = $('dRepeat').checked;
+      return {
+        filename: 'demo-invoice',
+        format: $('dFormat').value, orientation: $('dOrient').value,
+        margin: Number($('dMargin').value) || 0,
+        repeatHeader: repeat, repeatFooter: repeat,
+        pageNumbers: { template: $('dTemplate').value || 'Page {page} of {pages}' },
+        onProgress: function (p) { if (p.stage !== 'done') $('demoStatus').textContent = 'Working… ' + p.stage + ' ' + p.current + '/' + p.total; }
+      };
+    }
+    function done(r, t0) {
+      $('demoStatus').textContent = r.pages + ' page(s) in ' + Math.round(performance.now() - t0) + ' ms' +
+        (r.blob ? ' · ' + Math.round(r.blob.size / 1024) + ' KB' : '');
+    }
+    function guard(btn, fn) {
+      btn.disabled = true;
+      var t0 = performance.now();
+      fn().then(function (r) { done(r, t0); }, function (e) { $('demoStatus').textContent = 'Error: ' + e.message; })
+        .finally(function () { btn.disabled = false; });
+    }
+    $('dPdf').onclick = function () { guard(this, function () { return PdfRender.downloadPdf('#demoInvoice', opts()); }); };
+    $('dOpen').onclick = function () {
+      var tab = window.open('', '_blank');
+      guard(this, function () {
+        return PdfRender.toPdf('#demoInvoice', opts()).then(function (r) {
+          if (tab) tab.location.href = URL.createObjectURL(r.blob); else PdfRender.download(r);
+          return r;
+        });
+      });
+    };
+    $('dImages').onclick = function () {
+      guard(this, function () {
+        return PdfRender.toImages('#demoInvoice', opts()).then(function (r) {
+          $('demoThumbs').innerHTML = '';
+          r.images.forEach(function (img) {
+            var a = document.createElement('a'); a.href = img.url; a.target = '_blank'; a.title = img.filename;
+            var im = document.createElement('img'); im.src = img.url; im.alt = img.filename;
+            a.appendChild(im); $('demoThumbs').appendChild(a);
+          });
+          return r;
+        });
+      });
+    };
+  </script>
+</body>
+</html>

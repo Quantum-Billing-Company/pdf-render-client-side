@@ -1,0 +1,4 @@
+node_modules/
+examples/react/dist/
+*.log
+.DS_Store

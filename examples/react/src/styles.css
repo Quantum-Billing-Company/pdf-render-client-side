@@ -1,0 +1,20 @@
+body { margin: 0; background: #eef1f4; font-family: Tahoma, Arial, sans-serif; color: #1f2d3a; }
+.page { padding: 16px; }
+.toolbar { max-width: 794px; margin: 0 auto 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.toolbar button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #1f4e5f; background: #1f4e5f; color: #fff; cursor: pointer; }
+.toolbar button.alt { background: #fff; color: #1f4e5f; }
+.toolbar button:disabled { opacity: .6; }
+.note { color: #5f6b77; font-size: 14px; }
+
+.doc { width: 794px; max-width: 100%; margin: 0 auto; background: #fff; border-collapse: collapse; }
+.doc > thead td, .doc > tfoot td, .doc > tbody > tr > td { padding: 14px 26px; }
+.letterhead { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #1f4e5f; padding-bottom: 8px; }
+.letterhead h1 { margin: 0; font-size: 20px; color: #1f4e5f; }
+.logo { width: 56px; height: 56px; border-radius: 12px; background: #1f4e5f; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; }
+.items { width: 100%; border-collapse: collapse; font-size: 14px; }
+.items th { background: #f4f6f8; text-align: right; padding: 7px; }
+.items td { padding: 6px 7px; border-bottom: 1px solid #edf0f2; }
+.items .num { text-align: left; direction: ltr; }
+.items .sum td { font-weight: 700; background: #f4f6f8; }
+.footer { border-top: 2px solid #1f4e5f; padding-top: 6px; text-align: center; font-size: 12px; color: #5f6b77; }
+.no-pdf { background: #fff8e1; padding: 6px 10px; border-radius: 6px; font-size: 13px; }

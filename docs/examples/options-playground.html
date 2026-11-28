@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pdf-render-client-side - options playground</title>
+  <style>
+    :root { --brand: #1f4e5f; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: #eef1f4; margin: 0; padding: 16px; color: #1f2d3a; }
+    .panel { max-width: 794px; margin: 0 auto 12px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+    .panel label { font-size: 12px; font-weight: 600; color: #4a5866; display: flex; flex-direction: column; gap: 4px; }
+    .panel input, .panel select { font: inherit; padding: 6px 8px; border: 1px solid #c9d1d9; border-radius: 6px; }
+    .panel .check { flex-direction: row; align-items: center; gap: 6px; }
+    .panel button { font: inherit; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; cursor: pointer; }
+    .panel button.alt { background: #fff; color: var(--brand); }
+    .panel button:disabled { opacity: .6; }
+    #status { grid-column: 1 / -1; font-size: 13px; color: #5f6b77; min-height: 1em; }
+
+    /* Header and footer are separate elements (outside the document element). */
+    .doc-wrap { max-width: 794px; margin: 0 auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+    #doc-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 28px 10px; border-bottom: 3px solid var(--brand); }
+    #doc-header h1 { margin: 0; font-size: 20px; color: var(--brand); }
+    #doc-header small { color: #5f6b77; }
+    #doc { padding: 16px 28px; }
+    #doc h2 { color: var(--brand); font-size: 17px; margin: 18px 0 8px; }
+    .card { border: 1px solid #dfe3e8; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+    .card h3 { margin: 0 0 6px; font-size: 15px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kpi { background: #f4f6f8; border-radius: 8px; padding: 10px; }
+    .kpi b { display: block; font-size: 20px; color: var(--brand); }
+    table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.data th { background: #f4f6f8; text-align: left; padding: 6px 8px; border-bottom: 1px solid #dfe3e8; }
+    table.data td { padding: 5px 8px; border-bottom: 1px solid #edf0f2; }
+    table.data td.num { text-align: right; }
+    #doc-footer { padding: 8px 28px 16px; border-top: 1px solid #dfe3e8; font-size: 12px; color: #5f6b77; display: flex; justify-content: space-between; }
+    .no-pdf { background: #fff8e1; border: 1px dashed #e0b84a; padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <label>Format
+      <select id="format"><option>a4</option><option>a5</option><option>a3</option><option>letter</option><option>legal</option></select>
+    </label>
+    <label>Orientation
+      <select id="orientation"><option>portrait</option><option>landscape</option></select>
+    </label>
+    <label>Margin (mm)
+      <input id="margin" type="number" min="0" max="40" value="10">
+    </label>
+    <label>Page number text
+      <input id="template" value="Page {page} of {pages}">
+    </label>
+    <label class="check"><input id="numbers" type="checkbox" checked> Page numbers</label>
+    <label class="check"><input id="repeatHeader" type="checkbox" checked> Header on every page</label>
+    <label class="check"><input id="repeatFooter" type="checkbox" checked> Footer on every page</label>
+    <label>Image type
+      <select id="imageType"><option>jpeg</option><option>png</option></select>
+    </label>
+    <button id="pdf">Download PDF</button>
+    <button id="images" class="alt">Download images</button>
+    <button id="preview" class="alt">Open PDF in a tab</button>
+    <div id="status"></div>
+  </div>
+
+  <div class="doc-wrap">
+    <header id="doc-header">
+      <div><h1>Quarterly Operations Report</h1><small>Q3 2026 · Example Co.</small></div>
+      <small>Confidential</small>
+    </header>
+
+    <main id="doc">
+      <p class="no-pdf">This note has class <code>no-pdf</code>: it is visible here but hidden in the PDF.</p>
+      <h2>Summary</h2>
+      <div class="kpis card">
+        <div class="kpi"><b>1,284</b>Orders</div>
+        <div class="kpi"><b>96.4%</b>On-time delivery</div>
+        <div class="kpi"><b>SAR 2.9M</b>Revenue</div>
+      </div>
+      <div id="sections"></div>
+    </main>
+
+    <footer id="doc-footer"><span>Example Co. · Riyadh</span><span>example.com</span></footer>
+  </div>
+
+  <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js"></script>
+  <script src="../assets/pdf-render-client-side.js"></script>
+  <script>
+    // Sample content: cards (never split - "card" is in avoidBreakInside) and long tables (cut between rows)
+    var html = '';
+    ['North', 'Central', 'East', 'West'].forEach(function (region, r) {
+      html += '<h2>' + region + ' region</h2>';
+      html += '<div class="card"><h3>Highlights</h3><p>Deliveries grew in ' + region + ' with fewer returns. ' +
+        'This card is kept on one page: the library never cuts inside elements matching <code>avoidBreakInside</code>.</p></div>';
+      html += '<table class="data"><thead><tr><th>Week</th><th>Orders</th><th>Returns</th><th class="num">Revenue (SAR)</th></tr></thead><tbody>';
+      for (var w = 1; w <= 13; w++) {
+        var o = 60 + ((w * 17 + r * 31) % 70);
+        html += '<tr><td>Week ' + w + '</td><td>' + o + '</td><td>' + (o % 7) + '</td><td class="num">' + (o * 1650).toLocaleString('en') + '</td></tr>';
+      }
+      html += '</tbody></table>';
+    });
+    document.getElementById('sections').innerHTML = html;
+
+    var $ = function (id) { return document.getElementById(id); };
+    function options() {
+      return {
+        filename: 'quarterly-report',
+        format: $('format').value,
+        orientation: $('orientation').value,
+        margin: Number($('margin').value) || 0,
+        header: '#doc-header',            // separate element, drawn on every page
+        footer: '#doc-footer',
+        repeatHeader: $('repeatHeader').checked,
+        repeatFooter: $('repeatFooter').checked,
+        pageNumbers: $('numbers').checked ? { template: $('template').value } : false,
+        imageType: $('imageType').value,
+        onProgress: function (p) { $('status').textContent = p.stage + ' ' + p.current + '/' + p.total; }
+      };
+    }
+    function run(btn, task) {
+      btn.disabled = true;
+      var t0 = performance.now();
+      task().then(function (r) {
+        $('status').textContent = r.pages + ' page(s) in ' + Math.round(performance.now() - t0) + ' ms' +
+          (r.blob ? ' · ' + Math.round(r.blob.size / 1024) + ' KB' : '') + (r.issues.length ? ' · ' + r.issues.join('; ') : '');
+      }).catch(function (e) { $('status').textContent = 'Error: ' + e.message; })
+        .finally(function () { btn.disabled = false; });
+    }
+    $('pdf').onclick = function () { run(this, function () { return PdfRender.downloadPdf('#doc', options()); }); };
+    $('images').onclick = function () { run(this, function () { return PdfRender.downloadImages('#doc', options()); }); };
+    $('preview').onclick = function () {
+      var tab = window.open('', '_blank');            // open now (popup blockers), fill when ready
+      run(this, function () {
+        return PdfRender.toPdf('#doc', options()).then(function (r) {
+          if (tab) tab.location.href = URL.createObjectURL(r.blob); else PdfRender.download(r);
+          return r;
+        });
+      });
+    };
+  </script>
+</body>
+</html>

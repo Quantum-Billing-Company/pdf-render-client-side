@@ -1,0 +1,61 @@
+{
+  "name": "pdf-render-client-side",
+  "version": "1.0.0",
+  "description": "Turn any part of a web page into a paginated PDF or page images in the browser - repeated header/footer, page numbers, no cut rows, full Arabic/RTL support. Plain HTML and React.",
+  "license": "MIT",
+  "author": "Quantum Billing LLC",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "browser": "./dist/pdf-render-client-side.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./react": {
+      "types": "./types/react.d.ts",
+      "import": "./src/react.js"
+    },
+    "./browser": "./dist/pdf-render-client-side.js"
+  },
+  "files": [
+    "src",
+    "dist",
+    "types",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "node scripts/build.mjs"
+  },
+  "peerDependencies": {
+    "html-to-image": "^1.11.11",
+    "jspdf": "^2.5.1",
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "pdf",
+    "html-to-pdf",
+    "client-side",
+    "browser",
+    "arabic",
+    "rtl",
+    "jspdf",
+    "html-to-image",
+    "react",
+    "report",
+    "invoice",
+    "header",
+    "footer",
+    "page-numbers"
+  ]
+}
