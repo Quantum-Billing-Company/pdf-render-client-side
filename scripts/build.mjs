@@ -33,6 +33,7 @@ ${core.split('\n').map((l) => (l ? '    ' + l : l)).join('\n')}
         layout: renderer.layout,
         download: download,
         share: share,
+        xmlProblem: xmlProblem,
         downloadPdf: function (el, o) { return renderer.toPdf(el, o).then(function (r) { download(r); return r; }); },
         downloadImages: function (el, o) { return renderer.toImages(el, o).then(function (r) { download(r); return r; }); },
         createPdfRenderer: createPdfRenderer

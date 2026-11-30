@@ -72,6 +72,14 @@ export interface RenderOptions {
   brokenImages?: 'blank' | 'error';
   /** ms to wait for images still loading. Default 3000. */
   imageTimeout?: number;
+  /**
+   * Fix markup that XML cannot take while drawing, then restore the page exactly. Default true.
+   * Covers comments containing "--", invalid attribute names (a non-breaking space inside a tag,
+   * Word o:spid), prefixed elements (<o:p>), control characters and lone surrogates.
+   */
+  sanitize?: boolean;
+  /** ms for drawing one strip of the element; 0 = no limit. Default 90000. */
+  drawTimeout?: number;
   /** Progress callback. */
   onProgress?: ((info: ProgressInfo) => void) | null;
 }
@@ -109,6 +117,8 @@ export function layout(element: Target, options?: RenderOptions): Promise<any>;
 export function downloadPdf(element: Target, options?: RenderOptions): Promise<PdfResult>;
 export function downloadImages(element: Target, options?: RenderOptions): Promise<ImagesResult>;
 export function download(result: PdfResult | ImagesResult, filename?: string): void;
+/** Why an element cannot be drawn (the XML parser message), or '' when it is fine. For diagnostics. */
+export function xmlProblem(element: Element): string;
 /** System share sheet (phones, HTTPS). Resolves false when sharing files is not supported. */
 export function share(result: PdfResult | ImagesResult, title?: string): Promise<boolean>;
 export function createPdfRenderer(deps: {

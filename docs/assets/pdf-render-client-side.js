@@ -56,6 +56,8 @@
         hide: '.no-pdf',               // hidden while drawing (buttons, toolbars...)
         brokenImages: 'blank',         // 'blank': draw broken/empty images as blank space and report them; 'error': fail
         imageTimeout: 3000,            // ms to wait for images still loading
+        sanitize: true,                // fix markup that XML cannot take while drawing (see xmlSafe); the page is restored exactly
+        drawTimeout: 90000,            // ms for drawing one strip; 0 = no limit (a picture that never loads must not hang)
 
         onProgress: null               // function ({stage, current, total}) - stages: 'prepare', 'draw', 'page', 'done'
     };
@@ -129,7 +131,8 @@
         ]);
     }
 
-    // Broken / empty images make the drawing fail: show them as blank space of the same size
+    // Broken / empty images make the drawing fail: show them as blank space of the same size.
+    // Returns a function that puts back the exact attributes (a missing style stays missing).
     function patchBrokenImages(root, all, issues) {
         var undo = [];
         root.querySelectorAll('img').forEach(function (img) {
@@ -138,10 +141,12 @@
             var broken = !src || !src.trim() || img.naturalWidth === 0;
             if (!broken && !all) return;
             if (issues && broken && src && src.trim()) {
-                issues.push('Image could not be loaded: ' + src.split('?')[0].split('/').pop());
+                var file = src.split('?')[0].split('/').pop() || src;
+                try { file = decodeURIComponent(file); } catch (e) { /* keep as is */ }
+                issues.push('Image could not be loaded: ' + file);
             }
             var r = img.getBoundingClientRect();
-            undo.push([img, src, img.style.width, img.style.height, img.getAttribute('srcset')]);
+            undo.push([img, src, img.getAttribute('style'), img.getAttribute('srcset')]);
             img.style.width = r.width + 'px';
             img.style.height = r.height + 'px';
             img.removeAttribute('srcset');
@@ -149,12 +154,180 @@
         });
         return function () {
             undo.forEach(function (u) {
-                if (u[1] === null) u[0].removeAttribute('src'); else u[0].setAttribute('src', u[1]);
-                if (u[4] !== null) u[0].setAttribute('srcset', u[4]);
-                u[0].style.width = u[2];
-                u[0].style.height = u[3];
+                try {
+                    if (u[1] === null) u[0].removeAttribute('src'); else u[0].setAttribute('src', u[1]);
+                    if (u[3] !== null) u[0].setAttribute('srcset', u[3]);
+                    if (u[2] === null) u[0].removeAttribute('style'); else u[0].setAttribute('style', u[2]);
+                } catch (e) { /* image removed meanwhile */ }
             });
         };
+    }
+
+    /*
+     * html-to-image draws through XML (SVG foreignObject). HTML accepts things XML does not, and any
+     * one of them makes the whole drawing fail with a bare DOM Event ("[object Event]"). Seen in real
+     * pages - user-edited templates and text pasted from Word:
+     *   - comments containing "--"
+     *   - stray attribute names: a non-breaking space inside a tag (<table border="0"  align>),
+     *     a quote (<td width=10">), Word attributes with an undeclared prefix (o:spid, v:shape)
+     *   - elements with a prefix or an invalid name: <o:p>, <st1:place>, <w:sdt>
+     *   - control characters (U+0000-U+001F except tab/newline/CR) or lone surrogates
+     * xmlSafe() fixes these on the live page while drawing and returns a function that restores
+     * everything exactly (same nodes, same attribute objects, same attribute order).
+     */
+    var NAME_START = 'A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD';
+    var XML_NAME = new RegExp('^[' + NAME_START + '][' + NAME_START + '\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$');
+    var BAD_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    var HTML_NS = 'http://www.w3.org/1999/xhtml';
+
+    function warn(msg, e) { if (typeof console !== 'undefined') console.warn('pdf-render-client-side: ' + msg, e); }
+
+    function cleanChars(s) {
+        if (!BAD_CHARS.test(s)) return s;
+        var out = '';
+        for (var i = 0; i < s.length; i++) {
+            var c = s.charCodeAt(i);
+            if (c >= 0xD800 && c <= 0xDBFF) {   // keep a surrogate only as a full pair
+                var d = s.charCodeAt(i + 1);
+                if (d >= 0xDC00 && d <= 0xDFFF) { out += s[i] + s[i + 1]; i++; }
+                continue;
+            }
+            if (c >= 0xDC00 && c <= 0xDFFF) continue;
+            if ((c < 0x20 && c !== 9 && c !== 10 && c !== 13) || c === 0xFFFE || c === 0xFFFF) { out += ' '; continue; }
+            out += s[i];
+        }
+        return out;
+    }
+
+    // Comments are never drawn; "--" inside one is an XML error. Remove them while drawing.
+    function removeComments(root) {
+        var undo = [];
+        try {
+            var walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT), list = [], n;
+            while ((n = walker.nextNode())) list.push(n);
+            list.forEach(function (c) {
+                try { undo.push([c, c.parentNode, c.nextSibling]); c.parentNode.removeChild(c); } catch (e) { undo.pop(); }
+            });
+        } catch (e) { warn('removeComments', e); }
+        return function () {
+            for (var i = undo.length - 1; i >= 0; i--) {
+                try { undo[i][1].insertBefore(undo[i][0], undo[i][2]); } catch (e) { /* node moved meanwhile */ }
+            }
+        };
+    }
+
+    function xmlSafe(root) {
+        var undo = [];   // functions, run in reverse order
+        try {
+            // 1. HTML elements whose names XML cannot take become a <span> with the same display
+            var renamed = [];
+            root.querySelectorAll('*').forEach(function (el) {
+                if (el.namespaceURI !== HTML_NS) return;   // SVG / MathML keep their namespaces
+                if (el.localName.indexOf(':') === -1 && XML_NAME.test(el.localName)) return;
+                renamed.push(el);
+            });
+            renamed.reverse().forEach(function (el) {   // innermost first
+                try {
+                    var rep = document.createElement('span');
+                    var display = getComputedStyle(el).display;
+                    for (var i = 0; i < el.attributes.length; i++) {
+                        var a = el.attributes[i];
+                        if (a.name.indexOf(':') === -1 && XML_NAME.test(a.name)) rep.setAttribute(a.name, a.value);
+                    }
+                    rep.style.display = display;
+                    var parent = el.parentNode;
+                    while (el.firstChild) rep.appendChild(el.firstChild);
+                    parent.replaceChild(rep, el);
+                    undo.push(function () {
+                        while (rep.firstChild) el.appendChild(rep.firstChild);
+                        if (rep.parentNode) rep.parentNode.replaceChild(el, rep);
+                    });
+                } catch (e) { warn('xmlSafe element', e); }
+            });
+
+            // 2. Attributes: invalid names removed (restored in their original order), bad characters in values blanked
+            root.querySelectorAll('*').forEach(function (el) {
+                var list = Array.prototype.slice.call(el.attributes);
+                var removedAny = false;
+                list.forEach(function (a) {
+                    try {
+                        if (a.namespaceURI === null && (a.name.indexOf(':') !== -1 || !XML_NAME.test(a.name))) {
+                            el.removeAttributeNode(a);
+                            removedAny = true;
+                            return;
+                        }
+                        var v = cleanChars(a.value);
+                        if (v !== a.value) {
+                            var old = a.value;
+                            a.value = v;
+                            undo.push(function () { a.value = old; });
+                        }
+                    } catch (e) { warn('xmlSafe attribute', e); }
+                });
+                if (removedAny) {
+                    undo.push(function () {
+                        Array.prototype.slice.call(el.attributes).forEach(function (a) { el.removeAttributeNode(a); });
+                        list.forEach(function (a) { try { el.setAttributeNode(a); } catch (e) { /* ignore */ } });
+                    });
+                }
+            });
+
+            // 3. Text: control characters become spaces, lone surrogates are dropped
+            var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
+            while ((n = walker.nextNode())) {
+                var t = cleanChars(n.data);
+                if (t !== n.data) {
+                    (function (node, old, fixed) {
+                        node.data = fixed;
+                        undo.push(function () { node.data = old; });
+                    })(n, n.data, t);
+                }
+            }
+        } catch (e) { warn('xmlSafe', e); }
+        return function () {
+            for (var i = undo.length - 1; i >= 0; i--) {
+                try { undo[i](); } catch (e) { /* node moved meanwhile */ }
+            }
+        };
+    }
+
+    /**
+     * Why an element cannot be drawn: parses the same XML the drawing uses.
+     * Returns '' when it is valid, otherwise the parser message with the text around the error.
+     */
+    function xmlProblem(el) {
+        try {
+            var head = '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject>';
+            var x = head + new XMLSerializer().serializeToString(el);
+            var d = new DOMParser().parseFromString(x + '</foreignObject></svg>', 'image/svg+xml');
+            var pe = d.getElementsByTagName('parsererror')[0];
+            if (!pe) return '';
+            var msg = (pe.textContent || '').replace(/\s+/g, ' ').trim();
+            var m = /line (\d+) at column (\d+)/.exec(msg);
+            if (m) {
+                var line = x.split('\n')[+m[1] - 1] || '';
+                msg += ' :: ' + line.substr(Math.max(0, +m[2] - 60), 120).trim();
+            }
+            return msg.slice(0, 400);
+        } catch (e) { return ''; }
+    }
+
+    // html-to-image rejects with a DOM Event when its picture cannot load: always hand back an Error
+    function asError(err, el) {
+        if (err instanceof Error) return err;
+        var why = el ? xmlProblem(el) : '';
+        var e = new Error('pdf-render-client-side: drawing failed' +
+            (why ? ' (invalid XML: ' + why + ')' : (err && err.type ? ' (' + err.type + ' event)' : '')));
+        e.cause = err;
+        return e;
+    }
+
+    function withTimeout(p, ms, what) {
+        if (!ms) return p;
+        return new Promise(function (resolve, reject) {
+            var t = setTimeout(function () { reject(new Error('pdf-render-client-side: ' + what + ' timed out after ' + Math.round(ms / 1000) + 's')); }, ms);
+            p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+        });
     }
 
     // Box of el relative to the top of root (CSS px), or null when hidden / not inside root
@@ -263,13 +436,24 @@
                     };
                     chain = chain.then(function () {
                         progress(o, 'draw', strips.length + 1, total);
-                        return toCanvas(el, opts).catch(function (err) {
-                            if (o.brokenImages === 'error') throw err;
+                        return withTimeout(toCanvas(el, opts), o.drawTimeout, 'drawing').catch(function (err) {
+                            if (o.brokenImages === 'error') throw asError(err, el);
                             // report and carry on: redraw this strip with every picture blanked
                             issues.push('Part ' + (strips.length + 1) + ' was redrawn without its images');
+                            warn('strip retry', asError(err, el));
                             var restore = patchBrokenImages(el, true);
-                            return toCanvas(el, opts).finally(restore);
-                        }).then(function (c) { strips.push({ y: y0, h: h, canvas: c }); });
+                            return withTimeout(toCanvas(el, opts), o.drawTimeout, 'drawing').then(function (c) {
+                                restore();
+                                return c;
+                            }, function (err2) {
+                                var e = asError(err2, el);   // diagnose while the pictures are still blanked
+                                restore();
+                                throw e;
+                            });
+                        }).then(function (c) {
+                            if (!c || !c.width || !c.height) throw new Error('pdf-render-client-side: drawing returned an empty picture');
+                            strips.push({ y: y0, h: h, canvas: c });
+                        });
                     });
                 })(y);
             }
@@ -311,7 +495,16 @@
          *   { pages: [{header, body, footer, number}], pageMm, margin, ... , issues }
          * where header/body/footer are canvases with their size in mm.
          */
+        // One render at a time per renderer: each one changes the page briefly and puts it back,
+        // so two at once (e.g. PDF and images requested together) must not overlap
+        var queue = Promise.resolve();
         function layout(element, options) {
+            var run = queue.then(function () { return layoutNow(element, options); });
+            queue = run.catch(function () { /* the next job runs anyway */ });
+            return run;
+        }
+
+        function layoutNow(element, options) {
             var o = merge(DEFAULTS, options);
             var root = typeof element === 'string' ? document.querySelector(element) : element;
             if (!root || root.nodeType !== 1) return Promise.reject(new Error('pdf-render-client-side: element not found'));
@@ -320,23 +513,45 @@
 
             return imagesSettled(root, o.imageTimeout).then(function () {
                 var hideStyle = null;
-                if (o.hide) {
-                    hideStyle = document.createElement('style');
-                    hideStyle.textContent = o.hide.split(',').map(function (s) { return s.trim(); }).filter(Boolean)
-                        .map(function (s) { return s + '{display:none !important}'; }).join('\n');
-                    document.head.appendChild(hideStyle);
+                var restores = [];   // run in reverse order, each on its own, exactly once
+                var cleaned = false;
+                var cleanup = function () {
+                    if (cleaned) return;
+                    cleaned = true;
+                    for (var i = restores.length - 1; i >= 0; i--) {
+                        try { restores[i](); } catch (e) { warn('restore', e); }
+                    }
+                    try { if (hideStyle) hideStyle.remove(); } catch (e) { /* already gone */ }
+                };
+                var headerEl, footerEl, cssW, cssH, hIn, fIn, bodyTop, bodyBottom, dir;
+                try {
+                    if (o.hide) {
+                        hideStyle = document.createElement('style');
+                        hideStyle.textContent = o.hide.split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+                            .map(function (s) { return s + '{display:none !important}'; }).join('\n');
+                        document.head.appendChild(hideStyle);
+                    }
+                    headerEl = o.header === 'auto' ? (root.tagName === 'TABLE' ? root.tHead : null) : resolveEl(o.header, root);
+                    footerEl = o.footer === 'auto' ? (root.tagName === 'TABLE' ? root.tFoot : null) : resolveEl(o.footer, root);
+                    // everything that is drawn: the root, plus a header/footer that lives outside it
+                    var drawn = [root];
+                    [headerEl, footerEl].forEach(function (x) { if (x && !root.contains(x)) drawn.push(x); });
+                    drawn.forEach(function (x) {
+                        if (o.brokenImages !== 'error') restores.push(patchBrokenImages(x, false, issues));
+                        if (o.sanitize) { restores.push(removeComments(x)); restores.push(xmlSafe(x)); }
+                    });
+                    cssW = root.getBoundingClientRect().width;
+                    cssH = root.scrollHeight;
+                    if (!(cssW >= 1) || !(cssH >= 1)) throw new Error('pdf-render-client-side: the element has no size (hidden?)');
+                    hIn = boxIn(root, headerEl); fIn = boxIn(root, footerEl);
+                    bodyTop = hIn ? hIn.bottom : 0;
+                    bodyBottom = fIn ? fIn.top : cssH;
+                    dir = o.pageNumbers.direction !== 'auto' ? o.pageNumbers.direction
+                        : (getComputedStyle(root).direction === 'rtl' ? 'rtl' : 'ltr');
+                } catch (e) {
+                    cleanup();
+                    return Promise.reject(e);
                 }
-                var restoreImages = o.brokenImages === 'error' ? function () {} : patchBrokenImages(root, false, issues);
-
-                var headerEl = o.header === 'auto' ? (root.tagName === 'TABLE' ? root.tHead : null) : resolveEl(o.header, root);
-                var footerEl = o.footer === 'auto' ? (root.tagName === 'TABLE' ? root.tFoot : null) : resolveEl(o.footer, root);
-                var cssW = root.getBoundingClientRect().width;
-                var cssH = root.scrollHeight;
-                var hIn = boxIn(root, headerEl), fIn = boxIn(root, footerEl);
-                var bodyTop = hIn ? hIn.bottom : 0;
-                var bodyBottom = fIn ? fIn.top : cssH;
-                var dir = o.pageNumbers.direction !== 'auto' ? o.pageNumbers.direction
-                    : (getComputedStyle(root).direction === 'rtl' ? 'rtl' : 'ltr');
 
                 return capture(root, cssW, cssH, o, issues).then(function (shot) {
                     var parts = [];
@@ -397,10 +612,9 @@
                             pxPerMm: shot.width / contentW, direction: dir, issues: issues
                         };
                     });
-                }).finally(function () {
-                    restoreImages();
-                    if (hideStyle) hideStyle.remove();
-                });
+                }).finally(cleanup);
+            }).catch(function (err) {
+                throw asError(err);   // callers always get an Error with a readable message
             });
         }
 
@@ -541,6 +755,7 @@
         layout: renderer.layout,
         download: download,
         share: share,
+        xmlProblem: xmlProblem,
         downloadPdf: function (el, o) { return renderer.toPdf(el, o).then(function (r) { download(r); return r; }); },
         downloadImages: function (el, o) { return renderer.toImages(el, o).then(function (r) { download(r); return r; }); },
         createPdfRenderer: createPdfRenderer

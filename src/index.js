@@ -1,7 +1,7 @@
 // ES module entry (bundlers: Vite, webpack, Next.js client components...)
 import { jsPDF } from 'jspdf';
 import { toCanvas } from 'html-to-image';
-import { createPdfRenderer, download, share, DEFAULTS } from './core.js';
+import { createPdfRenderer, download, share, xmlProblem, DEFAULTS } from './core.js';
 
 const renderer = createPdfRenderer({ jsPDF, toCanvas });
 
@@ -22,4 +22,4 @@ export function downloadImages(element, options) {
     return toImages(element, options).then((result) => { download(result); return result; });
 }
 
-export { createPdfRenderer, download, share, DEFAULTS };
+export { createPdfRenderer, download, share, xmlProblem, DEFAULTS };

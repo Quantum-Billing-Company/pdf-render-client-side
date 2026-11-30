@@ -395,6 +395,8 @@ form.append(<span class="s">'file'</span>, result.blob, result.filename);   <spa
       ['hide', 'CSS selector: hidden while drawing (buttons, notes…).'],
       ['brokenImages', "'blank' = draw broken/empty images as blank space and list them in issues. 'error' = fail."],
       ['imageTimeout', 'Milliseconds to wait for images that are still loading.'],
+      ['sanitize', 'Fixes markup that XML cannot take while drawing (stray attribute names, Word <o:p>, control characters, comments with --), then restores the page exactly.'],
+      ['drawTimeout', 'Milliseconds allowed for drawing one strip; 0 means no limit.'],
       ['onProgress', "Callback ({stage, current, total}); stages 'prepare', 'draw', 'page', 'done'."]
     ];
     function defaultOf(key) {

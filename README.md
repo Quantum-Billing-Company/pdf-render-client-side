@@ -15,7 +15,7 @@ Turn any part of a web page into a **paginated PDF** (or page **images**) right 
 - **Full Arabic and RTL support.** The browser draws the text, so Arabic letters join correctly and right-to-left layout is exact.
 - **PDF or PNG images** with the same pages, plus share-sheet support on phones.
 - **Very long documents** stay sharp: the page is drawn in strips, getting around the browser's 16,384 px canvas limit.
-- **Keeps going when something breaks.** A missing logo becomes blank space and is reported in `issues`, instead of failing the whole file.
+- **Keeps going when something breaks.** A missing logo becomes blank space and is reported in `issues`, instead of failing the whole file. Messy markup from user-edited templates or text pasted from Word (stray attribute names, `<o:p>`, control characters, comments with `--`) is fixed while drawing, and the page is put back exactly.
 - **Plain HTML** (one script tag) and **React** (a hook and a ready-made button). About 29 KB, MIT licensed, and nothing runs on a server.
 
 > يدعم اللغة العربية بالكامل: الحروف متصلة، والاتجاه من اليمين إلى اليسار، وأرقام الصفحات بالعربية، والترويسة والتذييل في كل صفحة. مناسب للفواتير والعقود والسندات والتقارير.
@@ -38,6 +38,7 @@ Turn any part of a web page into a **paginated PDF** (or page **images**) right 
 - [Page breaks](#page-breaks)
 - [Examples](#examples)
 - [How it works](#how-it-works)
+- [Troubleshooting](#troubleshooting)
 - [Limitations](#limitations)
 - [Browser support](#browser-support)
 - [Publishing the docs (GitHub Pages)](#publishing-the-docs-github-pages)
@@ -206,6 +207,8 @@ Every option is optional. Lengths are in **millimetres**. The defaults are expor
 | `hide` | `'.no-pdf'` | Hidden while drawing, e.g. buttons and notes. |
 | `brokenImages` | `'blank'` | `'blank'` draws broken or empty images as blank space and lists them in `issues`. `'error'` fails instead. |
 | `imageTimeout` | `3000` | Milliseconds to wait for images that are still loading. |
+| `sanitize` | `true` | Fixes markup that XML cannot take while drawing, then restores the page exactly. See [Troubleshooting](#troubleshooting). |
+| `drawTimeout` | `90000` | Milliseconds allowed for drawing one strip; `0` means no limit. A picture that never loads cannot hang the export. |
 | `onProgress` | `null` | Callback receiving `({ stage, current, total })`. Stages are `'prepare'`, `'draw'`, `'page'` and `'done'`. |
 
 **CSS classes** you can use in your page:
@@ -298,10 +301,34 @@ The HTML examples open straight from the file system. They also run online: [Ara
 ## How it works
 
 1. Waits for images that are still loading. Broken or empty images are swapped for blank space of the same size and recorded in `issues`.
-2. Hides `.no-pdf` elements and measures the element, its header, its footer and every allowed break point.
+2. Hides `.no-pdf` elements and, with `sanitize`, temporarily fixes markup that XML cannot take (see [Troubleshooting](#troubleshooting)). Then it measures the element, its header, its footer and every allowed break point.
 3. Draws the element with html-to-image, in strips of at most 16,000 px so long documents stay sharp. The browser's own rendering is used, so CSS, web fonts and Arabic shaping come out exactly as on screen.
 4. Cuts the content into pages that fit between the header and footer, at the break points.
 5. Builds each page (margin, header, content slice, footer, page number) into a jsPDF page or a PNG.
+6. Puts the page back exactly as it was, even when something failed. Renders from the same renderer run one at a time, so two exports started together never overlap.
+
+## Troubleshooting
+
+html-to-image draws the page through XML (SVG `foreignObject`). HTML accepts things XML does not, and any one of them used to make the whole drawing fail with a bare `[object Event]`. Found in real pages, mostly user-edited templates and text pasted from Word:
+
+| In the page | Example |
+|---|---|
+| Comment containing `--` | `<!-- ------ scripts ------ -->` |
+| Non-breaking space or stray character inside a tag (read as an attribute named " ") | `<table border="0"&nbsp; align="center">` typed in an editor |
+| Stray quote | `<td width=10">` |
+| Word attributes and elements with a prefix | `o:spid="…"`, `<o:p></o:p>`, `<st1:place>`, `<v:shape>` |
+| Control characters or a broken emoji in text or attribute values | U+000B, U+0001, a lone surrogate |
+
+With `sanitize: true` (the default) these are fixed on the live page while drawing and restored afterwards: the same nodes, attribute objects and attribute order. Nothing visible changes.
+
+When a render still fails, the error is an `Error` whose message includes the XML parser's explanation and the text around it. To check an element yourself:
+
+```js
+import { xmlProblem } from 'pdf-render-client-side';   // browser build: PdfRender.xmlProblem
+console.log(xmlProblem(document.querySelector('#invoice')) || 'valid');
+```
+
+Other errors you may see: `the element has no size (hidden?)` when the element is `display: none`, and `drawing timed out after 90s` (see `drawTimeout`).
 
 ## Limitations
 
